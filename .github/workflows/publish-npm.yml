@@ -12,17 +12,20 @@ jobs:
   validate-and-publish:
     if: startsWith(github.ref, 'refs/heads/release/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
           registry-url: "https://registry.npmjs.org/"
+      - name: Set up npm
+        run: npm install --global npm@11.18.0
       - name: Install dependencies
         run: npm install
       - name: Validate package and website
         run: npm run preview
       - name: Publish to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --access public

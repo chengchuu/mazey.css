@@ -53,11 +53,11 @@ from `sass/` through relative filesystem paths. Preserve published selectors and
 unless a task explicitly changes them. Website-only dependencies belong in `devDependencies`;
 package validation rejects runtime dependencies.
 
-The package allowlist publishes `lib/*.css`, `lib/confluence.js`, `sass/**/*.scss`, `README.md`, and
-`LICENSE`. Sass consumers use the package's conditional exports with `pkg:mazey.css/...` URLs, Dart
-Sass 1.71 or later, and the Node package importer. The two legacy CSS files are also published. Keep
-all `src/` files, package entry shims, website sources, scripts, tests, images, configuration, and
-generated Pages output outside the npm tarball.
+The package allowlist publishes `lib/*.css`, `lib/*.css.LICENSE.txt`, `lib/confluence.js`,
+`sass/**/*.scss`, `README.md`, and `LICENSE`. Sass consumers use the package's conditional exports
+with `pkg:mazey.css/...` URLs, Dart Sass 1.71 or later, and the Node package importer. The two legacy
+CSS files are also published. Keep all `src/` files, package entry shims, website sources, scripts,
+tests, images, configuration, and generated Pages output outside the npm tarball.
 
 ## Website architecture
 
@@ -128,8 +128,8 @@ during ordinary validation.
 
 `.github/workflows/pages.yml` deploys Pages for pushes to `main` and `release/v*` with npm and no
 dependency cache. `.github/workflows/publish-npm.yml` publishes npm only for `release/v*` after the
-full preview pipeline. `main` must never publish npm. Preserve the Pages permissions and safe
-deployment concurrency defined in the workflow.
+full preview pipeline using trusted publishing. `main` must never publish npm. Preserve the Pages
+permissions and safe deployment concurrency defined in the workflow.
 
 ## Coding conventions
 

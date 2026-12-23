@@ -16,6 +16,23 @@ const sass = require("sass");
 const pkg = require("../package.json");
 const projectConfig = require("../project.config");
 
+test("release workflow uses npm trusted publishing", () => {
+  const workflow = readFileSync(
+    path.join(__dirname, "../.github/workflows/publish-npm.yml"),
+    "utf8",
+  );
+  assert.match(workflow, /branches:\s*\n\s+- "release\/v\*"/);
+  assert.match(
+    workflow,
+    /if: startsWith\(github\.ref, 'refs\/heads\/release\/v'\)/,
+  );
+  assert.match(workflow, /contents: read\s*\n\s+id-token: write/);
+  assert.match(workflow, /npm install --global npm@11\.18\.0/);
+  assert.match(workflow, /npm run preview/);
+  assert.match(workflow, /npm publish --access public/);
+  assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN/);
+});
+
 test("development commands have explicit package and site scopes", () => {
   assert.equal(
     pkg.scripts["dev:site"],
@@ -98,6 +115,7 @@ test("the npm allowlist excludes generated website and package-build shims", () 
   const root = path.resolve(__dirname, "..");
   assert.deepEqual(pkg.files, [
     "lib/*.css",
+    "lib/*.css.LICENSE.txt",
     "lib/confluence.js",
     "sass/**/*.scss",
     "README.md",
@@ -144,7 +162,13 @@ test("the packed package resolves and compiles public entries in isolation", () 
       { cwd: root, encoding: "utf8", env: npmEnvironment },
     );
     assert.equal(packResult.status, 0, packResult.stderr);
-    const [packManifest] = JSON.parse(packResult.stdout);
+    const packOutput = JSON.parse(packResult.stdout);
+    const packManifest = Array.isArray(packOutput)
+      ? packOutput[0]
+      : packOutput[pkg.name];
+    assert.ok(packManifest, `missing pack metadata for ${pkg.name}`);
+    assert.equal(packManifest.name, pkg.name);
+    assert.equal(packManifest.version, pkg.version);
     const packedPaths = packManifest.files.map((file) => file.path);
     assert.deepEqual(
       packedPaths.filter((file) => file.endsWith(".scss")).sort(),
@@ -198,6 +222,32 @@ test("the packed package resolves and compiles public entries in isolation", () 
       { cwd: consumerDirectory, encoding: "utf8", env: npmEnvironment },
     );
     assert.equal(installResult.status, 0, installResult.stderr);
+    const normalizeNotice = readFileSync(
+      path.join(root, "src/z-style/normalize.scss"),
+      "utf8",
+    ).split(/\r?\n/, 1)[0];
+    assert.match(normalizeNotice, /^\/\*![^\r\n]*\*\/$/);
+    const packedCss = readFileSync(
+      path.join(consumerDirectory, "node_modules/mazey.css/lib/index.css"),
+      "utf8",
+    );
+    assert.equal(
+      packedCss.split(normalizeNotice).length - 1,
+      1,
+      "packed index.css must retain exactly one normalize.css notice",
+    );
+    if (packedCss.includes("index.css.LICENSE.txt")) {
+      assert.ok(packedPaths.includes("lib/index.css.LICENSE.txt"));
+      assert.ok(
+        readFileSync(
+          path.join(
+            consumerDirectory,
+            "node_modules/mazey.css/lib/index.css.LICENSE.txt",
+          ),
+          "utf8",
+        ).includes(normalizeNotice),
+      );
+    }
 
     const consumerRequire = createRequire(
       path.join(consumerDirectory, "index.js"),
